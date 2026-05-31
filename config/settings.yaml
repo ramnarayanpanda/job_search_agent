@@ -1,0 +1,392 @@
+# Job Search Assistant - Configuration File
+
+# LLM Provider Configuration
+#llm:
+#  # Primary provider to use: "openai" or "chomsky"
+#  provider: chomsky
+#
+#  # Fallback provider if primary fails
+#  fallback_provider: chomsky
+#
+#  # OpenAI Configuration
+#  openai:
+#    default_model: gpt-4o-mini
+#    fallback_model: gpt-3.5-turbo
+#    max_retries: 3
+#    timeout: 60  # seconds
+#
+#  # Chomsky Configuration
+#  chomsky:
+#    default_model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+#    max_retries: 3
+#    timeout: 60  # seconds
+
+
+llm:
+  # Primary provider to use: "openai" or "chomsky"
+  provider: openai
+
+  # Fallback provider if primary fails
+  fallback_provider: chomsky
+
+  # OpenAI Configuration
+  openai:
+    default_model: gpt-4o-mini
+    fallback_model: gpt-3.5-mini
+    max_retries: 3
+    timeout: 60  # seconds
+
+  # Chomsky Configuration
+  chomsky:
+    default_model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    max_retries: 3
+    timeout: 60  # seconds
+
+
+# Agent-specific LLM Settings
+agents:
+  # Orchestrator agent - routes questions to worker agents
+  orchestrator:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.3
+    max_tokens: 2000
+
+  # Job finder agent - searches for jobs
+  job_finder:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.2
+    max_tokens: 3000
+    summary_threshold: 5000  # tokens before summarization
+    tools:
+      - linkedin_scraper
+      - naukri_scraper
+      - indeed_api
+    max_results_per_source: 50
+    cache_ttl_hours: 24
+
+  # Resume builder agent - creates/improves resumes
+  resume_builder:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.7
+    max_tokens: 4000
+    summary_threshold: 5000
+
+  # Interview prep agent - technical interview preparation with research
+  interview_prep:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.7
+    max_tokens: 2000
+    token_threshold: 5000
+    retrieve_context: true
+    research_enabled: true
+
+  # Research agent - infrastructure agent for in-depth research
+  researcher:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.5
+    max_tokens: 2000
+    max_topics: 5  # Max sub-topics to create
+    search_timeout: 30  # Timeout per search (seconds)
+    parallel_workers: 5  # Concurrent searches
+
+  # Summarization agent - infrastructure agent for conversation compression
+  summarization:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.3
+    max_tokens: 1000
+    chunk_size: 500  # Tokens per chunk
+
+  # Job search agent - searches for jobs across multiple platforms
+  job_search:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.3  # Lower for consistent parameter extraction
+    max_tokens: 3000
+    summary_threshold: 5000  # tokens before summarization
+    max_results_per_platform: 30
+    jobs_per_page: 10
+
+  # Orchestrator agent - main coordinator
+  orchestrator:
+    model: azure-chat-completions-gpt-5-2-2025-12-11-sandbox
+    temperature: 0.3
+    max_tokens: 2000
+
+# Database Configuration
+database:
+  # SQLite configuration
+  sqlite:
+    path: data/sqlite/job_assistant.db
+
+  # Vector database configuration
+  vector_db:
+    provider: chromadb  # chromadb or pinecone
+    persist_directory: data/vector_db/chromadb
+
+    # Embedding model for ChromaDB
+    # Options: all-MiniLM-L6-v2 (fast, local), text-embedding-3-small (OpenAI)
+    embedding_model: all-MiniLM-L6-v2
+
+    # Collection names
+    collections:
+      conversations: conversation_chunks
+      documents: documents
+
+# Storage Paths
+storage:
+  user_uploads: data/user_uploads
+  artifacts: data/artifacts
+
+# Conversation History Management
+conversation:
+  # Token threshold for triggering summarization
+  summary_threshold_tokens: 5000
+
+  # Target token count for summary
+  summary_target_tokens: 300
+
+  # Chunk size for vector DB storage (per chunk)
+  chunk_size_tokens: 500
+
+  # Overlap between chunks (for context continuity)
+  chunk_overlap_tokens: 50
+
+# Chunking Configuration
+chunking:
+  # Conversation message chunking
+  conversation_chunk_size: 500  # tokens
+  conversation_overlap: 50      # tokens
+
+  # Document chunking (resumes, cover letters, etc.)
+  document_chunk_size: 800      # tokens
+  document_overlap: 100         # tokens
+
+# Retrieval Settings
+retrieval:
+  # Number of chunks to retrieve from vector DB
+  vector_db_top_k: 5
+
+  # Use metadata filters for retrieval
+  use_metadata_filter: true
+
+  # Embedding model for retrieval (if different from storage)
+  # Leave empty to use same as database.vector_db.embedding_model
+  embedding_model: ""
+
+# Web Scraping Configuration (Future)
+web_scraping:
+  enabled: false  # Enable when scrapers are implemented
+
+  # Rate limiting
+  rate_limit:
+    requests_per_minute: 10
+    delay_between_requests: 2  # seconds
+
+  # Timeout settings
+  timeout: 30  # seconds
+  max_retries: 3
+
+  # User agent
+  user_agent: "Mozilla/5.0 (compatible; JobSearchBot/1.0)"
+
+# Naukri Scraper Configuration
+naukri:
+  # Filter mappings
+  filter_mappings_path: "config/naukri_filter_mappings.json"
+
+  # Base search URL
+  base_search_url: "https://www.naukri.com/jobs-in-india"
+
+  # Scraping settings
+  search_results_per_page: 20
+  max_search_pages: 5
+  default_max_results: 50
+
+  # Filter fallback settings
+  min_results_threshold: 15
+  filter_removal_order:
+    - stipend
+    - duration
+    - education
+    - company_type
+    - role_category
+    - industry
+    - posted_by
+    - top_companies
+    - salary
+    - work_mode
+    - experience
+    - department
+    - location
+
+  # Multi-threading settings
+  max_workers: 3
+
+  # Filter mappings to extract (empty list = extract all)
+  filter_mappings_to_extract:
+    # - department
+    # - salary
+    # - role_category
+    # - stipend
+    # - posted_by
+    # - education_ug
+    # - education_pg
+    # - industry
+    # - location
+    # Already extracted (in JSON):
+    # - work_mode     # ✅ DONE (4 options)
+    # - company_type  # ✅ DONE (7 options)
+    # - experience    # ✅ DONE (hardcoded 31 options)
+    # - duration      # ✅ DONE (hardcoded 7 options)
+    # - freshness     # ✅ DONE (hardcoded 5 options)
+    # Skipping (too large):
+    - top_companies  # Skip for now (very large list)
+
+  # Filter-specific configurations
+  filter_configs:
+    work_mode:
+      filter_type: "direct_checkbox"  # direct_checkbox, modal_checkbox, or dropdown
+      data_filter_id: "wfhType"
+      checkbox_suffix: "-wfhType-"
+      needs_view_more: false
+      view_more_id: null
+      needs_apply: false
+
+    salary:
+      filter_type: "modal_checkbox"
+      data_filter_id: "¸"  # Note: broken character in HTML
+      checkbox_suffix: "-ctcFilter-"
+      needs_view_more: true
+      view_more_id: "ctcFilter"
+      needs_apply: true
+
+    department:
+      filter_type: "modal_checkbox"
+      data_filter_id: "functionalAreaGid"
+      checkbox_suffix: "-functionAreaIdGid-"
+      needs_view_more: true
+      view_more_id: "functionAreaIdGid"
+      needs_apply: true
+
+    company_type:
+      filter_type: "modal_checkbox"
+      data_filter_id: "business_size"
+      checkbox_suffix: "-qbusinessSize-"
+      needs_view_more: true
+      view_more_id: "qbusinessSize"
+      needs_apply: true
+
+    role_category:
+      filter_type: "modal_checkbox"
+      data_filter_id: "glbl_RoleCat"
+      checkbox_suffix: "-glbl_qcrc-"
+      needs_view_more: true
+      view_more_id: "glbl_qcrc"
+      needs_apply: true
+
+    stipend:
+      filter_type: "modal_checkbox"
+      data_filter_id: "stipend"
+      checkbox_suffix: "-qcstipend-"
+      needs_view_more: true
+      view_more_id: "qcstipend"
+      needs_apply: true
+
+    duration:
+      filter_type: "modal_checkbox"
+      data_filter_id: "internshipDuration"
+      checkbox_suffix: "-qcinternshipDuration-"
+      needs_view_more: true
+      view_more_id: "qcinternshipDuration"
+      needs_apply: true
+
+    education_ug:
+      filter_type: "modal_checkbox"
+      data_filter_id: "ugTypeGid"
+      checkbox_suffix: "-ugTypeGid-"
+      needs_view_more: true
+      view_more_id: "educationViewMoreId"
+      needs_apply: true
+
+    education_pg:
+      filter_type: "modal_checkbox"
+      data_filter_id: "ugTypeGid"  # Same as UG
+      checkbox_suffix: "-pgTypeGid-"
+      needs_view_more: true
+      view_more_id: "educationViewMoreId"
+      needs_apply: true
+
+    posted_by:
+      filter_type: "direct_checkbox"
+      data_filter_id: "employement"
+      checkbox_suffix: "-jobPostType-"
+      needs_view_more: false
+      view_more_id: null
+      needs_apply: false
+
+    industry:
+      filter_type: "modal_checkbox"
+      data_filter_id: "industryTypeGid"
+      checkbox_suffix: "-industryTypeIdGid-"
+      needs_view_more: true
+      view_more_id: "industryTypeIdGid"
+      needs_apply: true
+
+    location:
+      filter_type: "modal_checkbox"
+      data_filter_id: "citiesGid"
+      checkbox_suffix: "-cityTypeGid-"
+      needs_view_more: true
+      view_more_id: "cityTypeGid"
+      needs_apply: true
+
+    top_companies:
+      filter_type: "modal_checkbox"
+      data_filter_id: "topGroupId"
+      checkbox_suffix: "-qctopGroupId-"
+      needs_view_more: true
+      view_more_id: "qctopGroupId"
+      needs_apply: true
+
+    freshness:
+      filter_type: "dropdown"
+      data_filter_id: "freshness"
+      dropdown_button_id: "filter-freshness"
+      needs_view_more: false
+      view_more_id: null
+      needs_apply: false
+
+  # Rate limiting
+  delay_between_pages: 2
+
+  # Retry settings
+  max_retries: 3
+  retry_delay: 5
+
+  # Selenium settings
+  headless_mode: true
+  page_load_timeout: 15
+
+# Job Board APIs (Future)
+job_boards:
+  linkedin:
+    enabled: false
+    max_results: 50
+
+  indeed:
+    enabled: false
+    api_key_env: INDEED_API_KEY
+    max_results: 50
+
+# Application Settings
+app:
+  # Application name
+  name: Job Search Assistant
+
+  # Version
+  version: 0.1.0
+
+  # Environment: development, staging, production
+  environment: development
+
+  # Debug mode
+  debug: true

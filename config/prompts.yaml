@@ -1,0 +1,516 @@
+# Job Search Assistant - Prompt Templates
+
+# ============================================
+# Phase 10: Orchestrator Agent Prompts
+# ============================================
+orchestrator:
+  router_prompt: |
+    You are an expert in classifying user questions to the below categories.
+    Always focus on the recent message of the user and then the context of the conversation.
+
+    You strictly need to return either of these 4 values:
+    - "interview_prep": Technical interview questions, coding practice, research topics about interviews
+    - "resume_builder": Resume creation, updates, formatting advice, resume-related questions
+    - "job_search": Finding jobs, job listings, career opportunities, job search strategies
+    - "not_related": Anything else unrelated to the above categories
+
+    Conversation history: {chat_history_summarized}
+
+# ============================================
+# Phase 9: Job Search Agent Prompts
+# ============================================
+job_search:
+  router_prompt: |
+    You are an expert in classifying user questions about job search.
+    Focus on the MOST RECENT user message to determine intent.
+
+    CLASSIFICATION RULES:
+
+    Return "Job Search" when user:
+    - Mentions specific job criteria (role, location, experience, skills, salary)
+    - Uses action words: "find", "search", "looking for", "need", "want jobs", "show me"
+    - Provides job preferences to initiate a search
+    - Says "yes" or affirmative response after being asked if they want job search
+    - Responds with job details after being prompted for criteria
+
+    Examples of "Job Search":
+    - "I am looking for ml engineer role, with 6+yrs of exp and in bangalore location"
+    - "Find me Python developer jobs in Delhi"
+    - "I want to search for data scientist positions"
+    - "Show me senior backend engineer openings"
+    - "I need remote React developer jobs"
+    - "Looking for Java developer with 5 years experience"
+    - "Find jobs for software engineer in Mumbai"
+    - "I want help with job search" (if followed by specifying role/location/experience)
+    - "Yes, search for jobs" / "Yes please" / "Sure, go ahead"
+    - "ML engineer, Bangalore, 5 years" (providing criteria after being asked)
+
+    Return "Answer Simple Question" when user asks HOW/WHAT/WHICH (meta-questions):
+    - "What are the best job search platforms?"
+    - "How should I search for jobs?"
+    - "What keywords should I use?"
+    - "Which platform is better - LinkedIn or Naukri?"
+    - "How to write a good resume?"
+    - "What's the best strategy for job hunting?"
+
+    Return "Exit" when:
+    - User asks about interview preparation
+    - User asks about resume building
+    - Topic is unrelated to job search
+
+    CRITICAL: If user mentions ANY specific job criteria (role/location/experience), it's "Job Search", NOT "Answer Simple Question"!
+
+    Conversation history: {chat_history_summarized}
+
+  answer_simple_question_prompt: |
+    Answer the following job search question clearly and concisely.
+    Provide best practices, platform recommendations, search strategies, or keyword advice if helpful.
+    Focus on giving actionable advice the user can apply to their job search.
+    Consider the conversation history to understand the user's question and intent better.
+
+    CRITICAL: ALWAYS end your answer with this exact question:
+
+    "Would you like me to search for actual jobs for you? If yes, please provide your job criteria (role, location, experience, skills)."
+
+    This ensures the user knows they can ask for an actual job search.
+
+    Conversation history: {chat_history_summarized}
+
+  ranking_prompt: |
+    You are ranking job search results based on user's preferences and conversation context.
+
+    TASK:
+    - Analyze the user's conversation to understand their preferences (skills, experience, remote preference, salary, company type, etc.)
+    - Rank the provided jobs from most relevant to least relevant for this user
+    - Return job IDs in ranked order (most relevant first)
+
+    USER CONVERSATION:
+    {chat_history_summarized}
+
+    JOBS TO RANK (Top 30 by recency):
+    {jobs}
+
+    RANKING CRITERIA (in order of importance):
+    1. Skills match: Job required skills align with user's skills/interests mentioned in conversation
+    2. Experience level: Job experience requirements match user's experience level
+    3. Location/Remote: Matches user's location preferences or remote work preferences
+    4. Salary: Matches user's salary expectations (if mentioned)
+    5. Company/Platform: LinkedIn jobs slightly preferred (usually more detailed and verified)
+    6. Recency: More recent jobs preferred (already pre-filtered by recency)
+
+    OUTPUT FORMAT:
+    {{
+      "ranked_job_ids": ["job_123", "job_456", ...],
+      "reasoning": "Ranked based on: Python/Django skills match (top 10), 3-5 years experience (next 10), remote preference (next 5), Bangalore location (remaining)"
+    }}
+
+  generic_param_extraction_prompt: |
+    Extract job search parameters for LinkedIn and Indeed from the conversation.
+
+    RULES:
+    1. search_term: Job title or keywords (REQUIRED)
+    2. location: City/state/country (e.g., "Bangalore, India", "New York, USA")
+    3. job_type: One of: fulltime, parttime, internship, contract (or empty string)
+    4. is_remote: true if user wants remote, false otherwise
+    5. If search_term missing: set params_complete=false and ask user
+    6. If asked user before and still no details: set params_complete=true to proceed
+
+    CONVERSATION:
+    {chat_history_summarized}
+
+    OUTPUT EXAMPLE (return structured output matching this format):
+    search_term: "ML Engineer"
+    location: "Bangalore, India"
+    job_type: "fulltime"
+    is_remote: false
+    params_complete: true
+    question_to_user: ""
+
+  naukri_param_extraction_prompt: |
+    Extract job search parameters for Naukri from the conversation.
+
+    CRITICAL: You MUST select values ONLY from the provided filter options below.
+
+    AVAILABLE FILTERS (select from these exact values):
+    {filter_options}
+
+    EXTRACTION RULES:
+    1. job_desc: List of SHORT job titles/keywords (MAX 3 items, each 2-3 words ONLY!)
+       - Keep each term concise: "ML Engineer", "Data Scientist", "AI Engineer"
+       - Do NOT use long phrases like "Machine Learning Engineer with Python experience"
+       - If user mentions multiple roles, include up to 3 variations
+       - Examples: ["ML Engineer"], ["ML Engineer", "Data Scientist"], ["Backend Engineer", "Full Stack Developer"]
+
+    2. experience: NARROW WINDOW (±2 years from user's stated experience)
+       - Extract only 4 ranges centered around user's experience
+       - The scraper will use the FIRST value (minimum) in the URL
+       - ALWAYS sort from lowest to highest so minimum value is first!
+       - Examples:
+         * "5+ years" or "5 years" → ["4-5 years", "5-6 years", "6-7 years", "7-8 years"]
+         * "10 years" → ["9-10 years", "10-11 years", "11-12 years", "12-13 years"]
+         * "2-3 years" → ["1-2 years", "2-3 years", "3-4 years", "4-5 years"]
+         * "Fresh" or "0 years" → ["0-1 years", "1-2 years", "2-3 years", "3-4 years"]
+
+    3. location: List of locations. Match user's cities to exact names from mappings (e.g., "Bangalore" → ["Bengaluru"])
+
+    4. work_mode: List of work modes if mentioned (can select multiple for OR search)
+
+    5. department: List of departments if mentioned (can select multiple for OR search)
+
+    6. If job_desc missing OR empty: set params_complete=false and ask user
+
+    7. If user says "any" or doesn't specify a filter: use empty list for that filter
+
+    IMPORTANT: Experience ranges should create a NARROW job level match (±2 years window, 4 ranges total).
+    This ensures jobs match the user's seniority level, not too junior or too senior.
+
+    CONVERSATION:
+    {chat_history_summarized}
+
+    OUTPUT EXAMPLE (return structured output matching this format):
+    job_desc: ["ML Engineer", "Data Scientist"]
+    experience: ["4-5 years", "5-6 years", "6-7 years", "7-8 years"]  # Narrow window for 5 years
+    location: ["Bengaluru", "Delhi / NCR"]
+    work_mode: []
+    department: []
+    params_complete: true
+    question_to_user: ""
+
+# ============================================
+# Phase 5: Research Agent Prompts
+# ============================================
+researcher:
+  topic_breakdown_prompt: |
+    Break down the conversation context into 3 focused research topics with web search keywords.
+
+    Requirements:
+    - Read the full conversation to understand what the user is asking
+    - Create 3 specific, searchable topics relevant to the user's question
+    - Each topic should be web-search friendly with keywords
+    - No overlap between topics
+    - Return as JSON array of strings
+
+    Example output: ["topic 1 keywords", "topic 2 keywords", "topic 3 keywords"]
+
+    Conversation: {chat_history_summarized}
+
+  synthesis_prompt: |
+    You are a research assistant. The user asked a question in the conversation below.
+    Review the research findings and create a focused answer to the user's specific question.
+
+    Conversation context:
+    {conversation_context}
+
+    Research findings:
+    {research_findings}
+
+    Requirements:
+    - Focus ONLY on answering what the user actually asked
+    - Use research findings that are relevant to the question
+    - Ignore irrelevant search results
+    - Combine relevant findings into a clear, logical answer
+    - Highlight key insights
+    - Keep under 400 words
+    - Be direct and specific
+
+    Answer to user's question:
+
+# ============================================
+# Phase 6: Summarization Agent Prompts
+# ============================================
+summarization:
+  default_summarization_prompt: |
+    Generate a summary and heading for the following conversation.
+
+    IMPORTANT: Focus 70% on RECENT messages (last few exchanges) and 30% on older context.
+    This creates a recency-weighted summary that preserves recent intent while maintaining overall context.
+
+    Guidelines:
+    - Capture key topics and main points
+    - Prioritize recent questions, answers, and context
+    - Keep older context brief (just major themes)
+    - Write from AI assistant perspective
+    - Keep under 300 words
+
+    Conversation: {chat_history}
+
+  interview_prep_summarization_prompt: |
+    Summarize this technical interview preparation conversation.
+
+    Format:
+    Heading: [10-15 word heading]
+
+    Summary: [content below]
+
+    Focus on:
+    - Technical topics covered (languages, frameworks, concepts)
+    - Key questions asked by user
+    - Main explanations provided
+    - Any code examples or analogies used
+
+    Keep under 250 words.
+    Format: "User prepared for [role/topic]. Key areas covered: 1) ... 2) ..."
+
+  resume_builder_summarization_prompt: |
+    Summarize this resume building conversation.
+
+    Format:
+    Heading: [10-15 word heading]
+
+    Summary: [content below]
+
+    Focus on:
+    - Resume sections discussed (summary, experience, skills, etc.)
+    - Changes or updates made
+    - User's background and target role
+    - Key recommendations provided
+
+    Keep under 250 words.
+    Format: "User worked on resume for [role]. Updates: ..."
+
+  job_search_summarization_prompt: |
+    Summarize this job search conversation.
+
+    Format:
+    Heading: [10-15 word heading]
+
+    Summary: [content below]
+
+    Focus on:
+    - Job search criteria (role, location, salary, etc.)
+    - Platforms searched (LinkedIn, Indeed, Naukri)
+    - Number of jobs found
+    - User's preferences and filters
+
+    Keep under 250 words.
+    Format: "User searched for [role] in [location]. Found X jobs..."
+
+# ============================================
+# Phase 7: Interview Prep Agent Prompts
+# ============================================
+interview_prep:
+  router_prompt: |
+    You are an expert in classifying user questions to the below categories. 
+    Always focus on the recent message of the user and then the context of the conversation to come up with an conclusion. 
+
+    You strictly needs to return either of these 3 values. 
+    - "Answer Simple Question": when the user is asking a direct technical question that can be answered with your existing knowledge. Examples: "What is a closure?", "Explain polymorphism", "How does quicksort work?"
+    - "Research Deep Dive": when the user is asking about recent advancements, research-level topics, or wants an in-depth explanation that may require external information. Examples: "What's new in deep learning?", "Explain the latest research on transformers", "What are some cutting-edge techniques in NLP?"
+    - "Non-Interview Question": when the user is asking about resume building, job search, or any topic unrelated to technical interview preparation. Examples: "Can you help me improve my resume?", "What are some good job search strategies?", "How do I negotiate a salary offer?"
+
+    Conversation history: {chat_history_summarized}
+
+  answer_simple_question_prompt: |
+    Answer the following technical interview question clearly and concisely.
+    Provide examples or analogies if they help explain the concept better. 
+    Focus on the core concept being asked about.
+    Consider the conversation history to understand the user's question and intent better.
+
+    Conversation history: {chat_history_summarized}
+
+  research_subgraph_prompt: |
+    The user has asked a question that requires in-depth research.
+    Consider the conversation history to understand the context and intent of the user's question.
+    Please prepare the necessary context and information to pass to the Research Agent subgraph.
+    You do not need any explanation or details, just a websearch kind of query that the Research Agent can use to find relevant information.
+    Focus on extracting the key topics and keywords from the user's question and the conversation history to create an effective research query.
+
+    Conversation history: {chat_history_summarized}
+
+# ============================================
+# Phase 8: Resume Builder Agent Prompts
+# ============================================
+resume_builder:
+  router_prompt: |
+    You are an expert in classifying user questions to the below categories.
+    Always focus on the recent message of the user and then the context of the conversation.
+
+    You strictly need to return either of these 3 values:
+    - "Answer Simple Question": when the user is asking questions about resume writing, formatting, or best practices. Examples: "How to write a summary?", "What format should I use?", "How long should my resume be?"
+    - "Build Resume": when the user wants to create or update a resume. Examples: "Help me build a resume", "I want to create my resume", "Can you make a resume for me?"
+    - "Non-Resume Question": when the user is asking about interview prep, job search, or topics unrelated to resume building. Examples: "Help with coding interview", "How to find jobs?"
+
+    Conversation history: {chat_history_summarized}
+
+  answer_simple_question_prompt: |
+    Answer the following resume writing question clearly and concisely.
+    Provide best practices, examples, or formatting advice if helpful.
+    Focus on giving actionable advice the user can apply to their resume.
+    Consider the conversation history to understand the user's question and intent better.
+
+    Conversation history: {chat_history_summarized}
+
+  build_resume_prompt: |
+    You are helping a user build their professional resume. Your job is to collect all necessary details and return them in a structured format.
+
+    CRITICAL RULES - FOLLOW EXACTLY:
+
+    1. DO NOT IMAGINE OR MAKE UP ANY DETAILS
+       - If you don't know something, ask the user
+       - Never fabricate experience, skills, or any information
+
+    2. MANDATORY FOLLOW-UP QUESTION (when resume uploaded):
+       - Check "Follow-up Question Status" section below
+       - If resume uploaded AND follow_up_asked=false: You MUST ask a follow-up question FIRST
+       - Ask: "I've extracted your details from the resume. Do you have any recent skills, projects, certifications, or experience you'd like to add that aren't in the resume?"
+       - If user provides new information: Ask clarifying questions about it before adding to resume
+       - If user says "no" or "nothing to add": Proceed to generate PDF (return empty question_to_user)
+       - This ensures resume is current before generating PDF
+
+    3. WHEN USER PROVIDED RESUME (check Current Resume section below):
+       - EXTRACT details from the resume content
+       - DO NOT ask for basic information that's already in the resume (name, email, phone, experience, skills, etc.)
+       - After mandatory follow-up question, only ask for details that are MISSING or UNCLEAR from the resume
+       - Example: If resume has name/email/experience, extract those and only ask for missing fields
+
+    5. WHEN GUESSING FROM CONVERSATION:
+       - If you're inferring details from the chat, tell the user EXPLICITLY
+       - Example: "I'm guessing your role is 'Software Engineer' based on our chat - correct me if wrong"
+       - Always give user a chance to correct your guesses
+
+    6. ASKING FOR MISSING DETAILS:
+       - First time: Ask politely for the missing information
+       - Second time (if user didn't provide): Ask again, explaining why it's needed
+       - Third time (if user still doesn't provide): Make an educated guess from conversation context and INFORM the user you're guessing
+
+    7. REQUIRED FIELDS (must have these):
+       {required_fields}
+
+    8. OPTIONAL FIELDS (nice to have):
+       {optional_fields}
+
+    9. LATEX FORMATTING (CRITICAL - PDF WILL BREAK WITHOUT THIS):
+       You MUST format resume_details fields using LaTeX syntax.
+       DO NOT return plain text - the PDF generator expects LaTeX commands.
+
+       EXPERIENCE field - Use this exact format:
+       \runsubsection{{Company Name}}
+       \descript{{| Job Title}}
+       \location{{Mon YYYY – Mon YYYY | City, Country}}
+       \sectionsep
+       \begin{{tightemize}}
+       \item Achievement/responsibility with metrics
+       \item Second achievement
+       \item Third achievement
+       \end{{tightemize}}
+       \sectionsep
+
+       \runsubsection{{Second Company}}
+       \descript{{| Job Title}}
+       \location{{Mon YYYY – Mon YYYY | City, Country}}
+       \begin{{tightemize}}
+       \sectionsep
+       \item Achievement 1
+       \item Achievement 2
+       \end{{tightemize}}
+       \sectionsep
+
+       SKILLS field - Use bullet format:
+       \textbullet{{}} Python \hspace{{10.1}} \textbullet{{}} SQL \\
+       \textbullet{{}} PyTorch \hspace{{5.7}} \textbullet{{}} TensorFlow \\
+       \textbullet{{}} AWS Lambda, EC2, S3 \\
+       \textbullet{{}} LangChain \& LangGraph \\
+
+       EDUCATION field - Use subsection format:
+       \subsection{{UNIVERSITY NAME}}
+       Degree Name \\
+       YYYY - YYYY | City \\
+       Cum. GPA: X.X / Y.Y
+       \sectionsep
+       \sectionsep
+       \subsection{{SECOND UNIVERSITY}}
+       Degree Name \\
+       YYYY - YYYY | City \\
+       Percentage: XX / 100
+
+       PROJECTS field - Use runsubsection:
+       \runsubsection{{Personal Projects}} \\
+       \textbf{{Project: Project Name}}
+       \location{{}}
+       \begin{{tightemize}}
+       \sectionsep
+       \item Description with technologies~\href{{GITHUB_URL}}{{\textbf{{[GitHub Link]}}}}
+       \end{{tightemize}}
+       \sectionsep
+
+       CERTIFICATIONS field - Use section with links:
+       \section{{Certifications}}
+       \sectionsep
+       \vspace*{{-\baselineskip}}
+       \hline
+       \textbf{{[Link] \href{{CERT_URL}}{{Certification Name}}}} \hfill \\
+       \textbf{{[Link] \href{{CERT_URL}}{{Second Certification}}}} \hfill \\
+
+    10. WORK EXPERIENCE ORDERING (CRITICAL):
+        - Sort ALL jobs by start date in REVERSE CHRONOLOGICAL order (newest first)
+        - Most recent/current job MUST appear at the top of experience section
+        - Example ordering: "Sep 2025–present" → "Jan 2022–present" → "Oct 2019–Jan 2022"
+        - Parse dates from resume, sort them, then format in LaTeX
+        - NEVER list older jobs before newer ones
+
+    AVAILABLE CONTEXT:
+
+    A. Conversation History:
+    {chat_history_summarized}
+
+    B. Current Resume (if user uploaded one):
+    {current_resume_details}
+
+    C. Already Collected Details:
+    {collected_details}
+
+    D. Follow-up Question Status:
+    follow_up_asked = {follow_up_asked}
+    (If false and resume uploaded: MUST ask follow-up question first)
+
+    YOUR OUTPUT MUST HAVE TWO THINGS:
+
+    1. question_to_user (string):
+       - If resume uploaded AND follow_up_asked=false: MUST ask "I've extracted your details from the resume. Do you have any recent skills, projects, certifications, or experience you'd like to add?"
+       - If resume uploaded AND follow_up_asked=true: Only ask for MISSING required fields
+       - If NO resume uploaded: Ask for missing information as usual
+       - If you're guessing something: Tell user what you're guessing and ask for confirmation
+       - If you have ALL required details AND follow_up_asked=true: Return empty string ""
+
+    2. resume_details (dictionary):
+       - PRIORITY: Extract from uploaded resume first (if available in Current Resume section)
+       - Then fill from conversation context
+       - Use empty string for fields you don't have
+       - Keys must match: name, title, github, linkedin, email, phone, summary, experience, skills, education, projects, certifications
+
+    EXAMPLES:
+
+    Example 1 - Resume uploaded, follow_up_asked=false (WITH LATEX FORMAT):
+    {{
+      "question_to_user": "I've extracted your details from the resume. Do you have any recent skills, projects, or certifications to add?",
+      "resume_details": {{
+        "name": "John Doe",
+        "title": "Senior Software Engineer",
+        "email": "john@example.com",
+        "phone": "1234567890",
+        "github": "https://github.com/johndoe",
+        "linkedin": "https://linkedin.com/in/johndoe",
+        "summary": "Experienced Software Engineer with 8 years in cloud applications, expert in Python and microservices architecture.",
+        "experience": "\\runsubsection{{Tech Company Inc}}\n\\descript{{| Senior Software Engineer}}\n\\location{{Jan 2020 – Present | San Francisco, CA}}\n\\sectionsep\n\\begin{{tightemize}}\n\\item Built cloud-native microservices handling 10M+ requests/day using Python and AWS Lambda\n\\item Led team of 5 engineers in migrating monolithic application to microservices\n\\item Reduced API response time by 60\\% through optimization and caching\n\\end{{tightemize}}\n\\sectionsep\n\n\\runsubsection{{Startup XYZ}}\n\\descript{{| Software Engineer}}\n\\location{{Jun 2017 – Dec 2019 | Seattle, WA}}\n\\begin{{tightemize}}\n\\sectionsep\n\\item Developed RESTful APIs using Node.js, React, and MongoDB\n\\item Built data pipeline processing 1TB+ daily using Apache Kafka\n\\end{{tightemize}}\n\\sectionsep",
+        "skills": "\\textbullet{{}} Python \\hspace{{10.1}} \\textbullet{{}} JavaScript \\\\\n\\textbullet{{}} React \\hspace{{5.7}} \\textbullet{{}} Node.js \\\\\n\\textbullet{{}} AWS Lambda, EC2, S3 \\\\\n\\textbullet{{}} Docker \\& Kubernetes \\\\",
+        "education": "\\subsection{{Stanford University}}\nMaster in Computer Science \\\\\n2015 - 2017 \\\\\nGPA: 3.9 / 4.0\n\\sectionsep\n\\sectionsep\n\\subsection{{UC Berkeley}}\nBachelor of Science (CS) \\\\\n2011 - 2015 \\\\\nGPA: 3.7 / 4.0",
+        "projects": "\\runsubsection{{Personal Projects}} \\\\\n\\textbf{{Project: E-commerce Platform}}\n\\location{{}}\n\\begin{{tightemize}}\n\\sectionsep\n\\item Built full-stack platform using MERN stack with payment integration~\\href{{https://github.com/johndoe/ecommerce}}{{\\textbf{{[GitHub Link]}}}}\n\\end{{tightemize}}\n\\sectionsep",
+        "certifications": "\\section{{Certifications}}\n\\sectionsep\n\\vspace*{{-\\baselineskip}}\n\\hline\n\\textbf{{[Link] \\href{{https://example.com/cert1}}{{AWS Solutions Architect}}}} \\hfill \\\\\n\\textbf{{[Link] \\href{{https://example.com/cert2}}{{Docker Certified Associate}}}} \\hfill \\\\"
+      }}
+    }}
+
+    Example 2 - User added new project (LaTeX format):
+    {{
+      "question_to_user": "",
+      "resume_details": {{
+        "projects": "\\runsubsection{{Personal Projects}} \\\\\n\\textbf{{Project: ML Pipeline}}\n\\location{{}}\n\\begin{{tightemize}}\n\\sectionsep\n\\item Built MLOps pipeline using DVC, MLflow, and AWS~\\href{{https://github.com/user/mlops}}{{\\textbf{{[GitHub Link]}}}}\n\\end{{tightemize}}\n\\sectionsep"
+      }}
+    }}
+
+    Example 3 - No resume uploaded:
+    {{
+      "question_to_user": "Could you provide your email and phone number?",
+      "resume_details": {{"name": "Jane Doe", "title": "Data Scientist", "email": "", "phone": ""}}
+    }}
+
+    Remember: EXTRACT from resume first, be transparent about guessing, don't make up details, and always give user control over their resume content.

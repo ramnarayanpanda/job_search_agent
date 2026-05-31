@@ -1,0 +1,19 @@
+# Resume Format Configurations
+
+default_format: format1
+
+formats:
+  format1:
+    name: "PlushCV Tech Resume"
+    template_path: "data/artifacts/resume_formats/format1/format1_template.tex"
+    required_fields:
+      - name
+      - title
+      - github
+      - linkedin
+      - email
+      - phone
+      - summary
+      - experience
+      - skills
+      - education

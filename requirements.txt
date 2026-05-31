@@ -1,0 +1,65 @@
+# Core LLM libraries
+langchain-core==0.3.78
+langchain-openai==0.2.0
+langgraph==0.2.0
+openai==1.50.0
+
+# Configuration management
+pydantic==2.9.0
+python-dotenv==1.0.1
+pyyaml==6.0.2
+
+# HTTP client
+requests==2.32.4
+
+# Database (Phase 2)
+chromadb==0.4.24
+
+# Utilities
+tiktoken==0.7.0
+bcrypt==4.2.0
+
+# Document parsing (Phase 3)
+pdfplumber==0.10.3
+python-docx==1.1.0
+
+# Job scraping (Phase 4)
+python-jobspy==1.1.82
+selenium==4.17.2
+webdriver-manager==4.1.1
+
+# Development
+pytest==8.3.0
+pytest-asyncio==0.24.0
+black==24.8.0
+ruff==0.6.0
+
+# =============================================================================
+# MacOS-SPECIFIC: LaTeX/XeLaTeX Setup for Resume PDF Generation
+# =============================================================================
+# These are NOT Python packages - install via Homebrew and TeX Live Manager
+#
+# STEP 1: Install BasicTeX (minimal LaTeX distribution for macOS)
+#   brew install --cask basictex
+#
+# STEP 2: Update PATH (run in terminal or add to ~/.zshrc or ~/.bashrc)
+#   eval "$(/usr/libexec/path_helper)"
+#
+# STEP 3: Update TeX Live Manager
+#   sudo tlmgr update --self
+#
+# STEP 4: Install required LaTeX packages
+#   sudo tlmgr install enumitem fontawesome titlesec footmisc textpos isodate substr
+#
+# STEP 5: Verify XeLaTeX is available
+#   which xelatex
+#   # Should output: /Library/TeX/texbin/xelatex
+#
+# NOTE: The following packages are already included in BasicTeX:
+#   - xetex (XeLaTeX engine)
+#   - fancyhdr, fontspec, geometry, hyperref, xcolor
+#
+# TROUBLESHOOTING:
+# - If xelatex not found after install: Restart terminal OR run Step 2
+# - If package not found: Check package name or try mirror: tlmgr option repository https://mirror.ctan.org/systems/texlive/tlnet
+# =============================================================================
